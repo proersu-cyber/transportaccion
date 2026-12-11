@@ -278,7 +278,7 @@ function local(q){
   for(const it of R) if(it.k.some(k=>n.includes(norm(k)))) return it.r;
   return `No tengo ese dato en mi información aprobada. ${ESCALA}`;
 }
-const historial=[];
+const historial=[];let ultimoError='';
 async function gemini(q){
   historial.push({role:'user',parts:[{text:q}]});
   let t=null;
@@ -289,12 +289,14 @@ async function gemini(q){
         method:'POST',signal:ctl.signal,headers:{'Content-Type':'application/json'},
         body:JSON.stringify({systemInstruction:{parts:[{text:SYSTEM}]},contents:historial.slice(-10),generationConfig:{temperature:0.3,maxOutputTokens:400}})});
       clearTimeout(to);
-      if(!res.ok){console.warn('Gemini',mod,res.status,await res.text());continue;}
+      if(!res.ok){let txt=await res.text();let m='';try{m=JSON.parse(txt).error.message}catch(e){m=txt.slice(0,120)}
+        ultimoError=`${mod} → ${res.status}: ${m}`;console.warn('Gemini',ultimoError);continue;}
       const d=await res.json(); t=d.candidates?.[0]?.content?.parts?.map(p=>p.text).join('').trim();
       if(t) break;
-    }catch(e){console.warn(e);}
+    }catch(e){ultimoError=`${mod} → ${e.name==='AbortError'?'tiempo agotado':e.message}`;console.warn('Gemini',ultimoError);}
   }
-  if(!t){historial.pop();throw new Error('gemini');}
+  if(!t){historial.pop();document.getElementById('modo').textContent='⚠ Gemini falló: '+ultimoError;throw new Error('gemini');}
+  document.getElementById('modo').textContent='Con Gemini ✓ conectado';
   historial.push({role:'model',parts:[{text:t}]}); return t.trim();
 }
 const msgs=document.getElementById('msgs');
