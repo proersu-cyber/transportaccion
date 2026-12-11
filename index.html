@@ -502,20 +502,20 @@ const historial=[];let ultimoError='';
 const servidorOK = false;
 async function gemini(q){
   historial.push({role:'user',parts:[{text:q}]});
-  const body={systemInstruction:{parts:[{text:SYSTEM}]},contents:historial.slice(-10),generationConfig:{temperature:0.3,maxOutputTokens:400}};
-  let t=null, primerError='';
+  const body={systemInstruction:{parts:[{text:SYSTEM}]},contents:historial.slice(-10),generationConfig:{temperature:0.3,maxOutputTokens:2048}};
+  let t=null, primerError='', fatal=false; const inicio=Date.now();
   const intento=async(url,headers,mod)=>{
-    const ctl=new AbortController(); const to=setTimeout(()=>ctl.abort(),12000);
+    const ctl=new AbortController(); const to=setTimeout(()=>ctl.abort(),9000);
     try{
       const res=await fetch(url,{method:'POST',signal:ctl.signal,headers:Object.assign({'Content-Type':'application/json'},headers),body:JSON.stringify(mod?Object.assign({model:mod},body):body)});
       clearTimeout(to);
       const txt=await res.text(); let d={}; try{d=JSON.parse(txt)}catch(e){}
-      if(!res.ok){ const m=(d.error&&(d.error.message||d.error))||txt.slice(0,120); if(!primerError) primerError=`${res.status}: ${m}`; return null;}
+      if(!res.ok){ const m=(d.error&&(d.error.message||d.error))||txt.slice(0,120); if(!primerError) primerError=`${res.status}: ${m}`; if([400,401,403,429].includes(res.status)) fatal=true; return null;}
       return d.candidates?.[0]?.content?.parts?.map(p=>p.text).join('').trim()||null;
-    }catch(e){clearTimeout(to); if(!primerError) primerError=e.name==='AbortError'?'tiempo agotado':e.message; return null;}
+    }catch(e){clearTimeout(to); if(!primerError) primerError=e.name==='AbortError'?'tiempo agotado':e.message; if(e.name!=='AbortError') fatal=true; return null;}
   };
   if(GEMINI_API_KEY){
-    for(const mod of MODELOS){ t=await intento(`https://generativelanguage.googleapis.com/v1beta/models/${mod}:generateContent`,{'x-goog-api-key':GEMINI_API_KEY}); if(t) break; }
+    for(const mod of MODELOS){ if(fatal||Date.now()-inicio>15000) break; t=await intento(`https://generativelanguage.googleapis.com/v1beta/models/${mod}:generateContent`,{'x-goog-api-key':GEMINI_API_KEY}); if(t) break; }
   } else if(servidorOK){
     t=await intento('/api/chat',{},null);
   }
