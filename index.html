@@ -285,8 +285,8 @@ async function gemini(q){
   for(const mod of MODELOS){
     try{
       const ctl=new AbortController(); const to=setTimeout(()=>ctl.abort(),8000);
-      const res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${mod}:generateContent?key=${GEMINI_API_KEY}`,{
-        method:'POST',signal:ctl.signal,headers:{'Content-Type':'application/json'},
+      const res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${mod}:generateContent`,{
+        method:'POST',signal:ctl.signal,headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_API_KEY},
         body:JSON.stringify({systemInstruction:{parts:[{text:SYSTEM}]},contents:historial.slice(-10),generationConfig:{temperature:0.3,maxOutputTokens:400}})});
       clearTimeout(to);
       if(!res.ok){let txt=await res.text();let m='';try{m=JSON.parse(txt).error.message}catch(e){m=txt.slice(0,120)}
